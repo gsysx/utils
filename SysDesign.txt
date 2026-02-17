@@ -1,0 +1,237 @@
+
+
+low Latency(<100-500 ms) AND HIgh Availability
+Scalability ANd reliability/durability
+
+caching n queues
+data schema
+
+500/1k requests/min, by a normal aws ec2 box
+or 10 request/sec
+
+1. Requirements
+
+Functional Requirements (FR):
+
+Shorten a given long URL.
+
+Redirect to the original URL when someone visits the short URL.
+
+Optional: track clicks.
+
+Non-Functional Requirements (NFR):
+
+Handle high read traffic (redirection is far more common than shortening).
+
+Low latency (under 100ms redirect).
+
+High availability (URL must always resolve).
+
+Scalability: handle billions of URLs.
+
+Constraints & Clarifications:
+
+URL length: < 2KB.
+
+Shortened URL length: ~7-10 characters.
+
+Generate unique, non-predictable short URLs.
+
+
+2. High-Level Architecture
+
+Components:
+
+API Server
+
+Exposes endpoints: /shorten and /redirect/:shortId
+
+Application Logic
+
+Generates unique IDs (hash or counter-based)
+
+Stores mapping in database
+
+Database
+
+Stores shortId -> longUrl mappings
+
+Cache (optional but recommended)
+
+Use Redis or Memcached for fast redirect lookups
+
+Analytics (optional)
+
+Track clicks for reporting
+
+Use hash + random salt to balance predictability and collision.
+
+
+
+
+Problem 2: Design a Twitter-like Feed System
+1. Requirements
+
+Functional Requirements:
+
+Users can post tweets.
+
+Users can follow/unfollow other users.
+
+Users can see a feed of tweets from people they follow, sorted by time or relevance.
+
+Non-Functional Requirements:
+
+Feed retrieval should be fast (<200ms)
+
+High throughput: millions of tweets per second, billions of users
+
+Scalability and availability
+
+2. High-Level Architecture
+
+Components:
+
+API Servers
+
+Handle posting, following, fetching feed
+
+Application Layer
+
+Orchestrates feed retrieval
+
+Datastore
+
+Stores users, tweets, follows
+
+Feed Storage
+
+Can be precomputed or computed on-demand
+
+Cache / CDN
+
+Fast feed access
+
+Message Queue
+
+For fan-out updates asynchronously
+
+User --> API Server --> Feed Service --> Cache --> DB
+                               \
+                                --> Message Queue --> Worker --> Fan-out storage
+
+
+4. Feed Generation Approaches
+
+Pull Model (on-demand)
+
+Fetch recent tweets from all followees when user requests feed
+
+Pros: simpler, no precomputation
+
+Cons: slow if user follows thousands
+
+Push Model (fan-out)
+
+Precompute feed: when user posts, push tweet to followers’ feed
+
+Pros: fast feed retrieval
+
+Cons: high write amplification for celebrities
+
+Hybrid Model
+
+Push to most active users
+
+Pull for less active / high-followee users
+
+Used by Twitter at scale
+
+
+. Scalability Considerations
+
+Sharding
+
+User table: by user_id
+
+Tweet table: by tweet_id
+
+Caching
+
+Redis or Memcached for recent tweets / feed
+
+Queues
+
+Kafka for asynchronous fan-out
+
+CDN
+
+For static content like images/videos
+
+. Scalability Considerations
+
+Sharding
+
+User table: by user_id
+
+Tweet table: by tweet_id
+
+Caching
+
+Redis or Memcached for recent tweets / feed
+
+Queues
+
+Kafka for asynchronous fan-out
+
+CDN
+
+For static content like images/videos
+
+
+
+uber/lyft
+4. Key Components and Challenges
+
+Driver Matching
+
+Use geo-spatial indexes (Redis GEO, PostGIS)
+
+Match rider with nearest available drivers
+
+Handle concurrent requests and race conditions
+
+Real-time Location Updates
+
+Drivers send frequent updates via WebSocket or gRPC
+
+Location service caches in-memory for fast matching
+
+Ride State Management
+
+Use distributed locks or consensus system to avoid double-assignment
+
+Scalability
+
+Partition by city/region for high traffic
+
+Use async queues for ride requests to decouple services
+
+Auto-scaling API servers
+
+Reliability
+
+Retry failed ride assignments
+
+Redundant services for critical components
+
+Graceful degradation for surge pricing or analytics if down
+
+
+| Choice                          | Pros                       | Cons                                     |
+| ------------------------------- | -------------------------- | ---------------------------------------- |
+| Real-time updates via WebSocket | Low latency, bidirectional | More complex, connection limits          |
+| Polling                         | Simple, easier to scale    | High latency, more DB load               |
+| Push matching to riders         | Fast, immediate feedback   | Risk of overloading driver notifications |
+| Pull matching                   | Simple, scalable           | Slightly slower experience               |
+
